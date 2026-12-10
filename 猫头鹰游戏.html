@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>窗台来信</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%; overflow: hidden;
+    font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
+  }
+
+  body {
+    background: linear-gradient(180deg, #fdf3dd 0%, #f4e1bf 55%, #e7d0a6 100%);
+  }
+
+  .stars {
+    position: fixed; inset: 0; pointer-events: none;
+    background-image:
+      radial-gradient(2px 2px at 15% 18%, rgba(255,255,255,0.9), transparent),
+      radial-gradient(2px 2px at 75% 12%, rgba(255,255,255,0.7), transparent),
+      radial-gradient(1.5px 1.5px at 40% 30%, rgba(255,255,255,0.6), transparent),
+      radial-gradient(2px 2px at 88% 25%, rgba(255,255,255,0.8), transparent),
+      radial-gradient(1.5px 1.5px at 25% 22%, rgba(255,255,255,0.7), transparent);
+    animation: twinkle 4s ease-in-out infinite alternate;
+  }
+  @keyframes twinkle { from { opacity: 0.35; } to { opacity: 0.9; } }
+
+  .scene {
+    position: relative;
+    height: 100vh; width: 100vw;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .window {
+    position: absolute;
+    top: 8%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(420px, 62vw);
+    height: min(330px, 46vh);
+    border-radius: 10px;
+    background: #8e5f34;
+    box-shadow:
+      0 18px 46px rgba(90, 55, 25, 0.35),
+      0 0 0 6px #a9713f,
+      0 0 0 9px #7a4e28;
+    overflow: visible;
+  }
+  .window-sky {
+    position: absolute;
+    inset: 14px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #ffe7bd 0%, #ffd394 60%, #f7b877 100%);
+    overflow: hidden;
+  }
+  .window-sky::before {
+    content: "";
+    position: absolute;
+    top: 24px; left: 50%;
+    transform: translateX(-50%);
+    width: 54px; height: 54px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 38%, #fff3d2, #ffd27a);
+    box-shadow: 0 0 32px rgba(255, 210, 120, 0.7);
+  }
+  .window-sky::after {
+    content: "";
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 42%;
+    background: linear-gradient(180deg, rgba(242,168,104,0.5), rgba(217,138,90,0.7));
+    clip-path: polygon(0 60%, 18% 34%, 34% 52%, 52% 26%, 70% 48%, 86% 32%, 100% 52%, 100% 100%, 0 100%);
+  }
+  .window-cross {
+    position: absolute;
+    inset: 14px;
+    pointer-events: none;
+  }
+  .window-cross::before,
+  .window-cross::after {
+    content: "";
+    position: absolute;
+    background: #8e5f34;
+  }
+  .window-cross::before {
+    left: 50%; top: 0; bottom: 0;
+    width: 11px; transform: translateX(-50%);
+  }
+  .window-cross::after {
+    top: 50%; left: 0; right: 0;
+    height: 11px; transform: translateY(-50%);
+  }
+
+  .curtain {
+    position: absolute;
+    top: -14px;
+    width: 74px;
+    height: calc(100% + 14px);
+    background: linear-gradient(180deg, #f0a483, #e08a63);
+    border-radius: 0 0 40% 40% / 0 0 18% 18%;
+    box-shadow: inset -8px 0 0 rgba(0,0,0,0.06);
+    pointer-events: none;
+  }
+  .curtain.left  { left: -30px; }
+  .curtain.right { right: -30px; transform: scaleX(-1); }
+
+  .sill {
+    position: absolute;
+    left: 50%;
+    top: calc(8% + min(330px, 46vh));
+    transform: translateX(-50%);
+    width: min(500px, 72vw);
+    height: 22px;
+    background: linear-gradient(180deg, #b07c46, #96683a);
+    border-radius: 6px;
+    box-shadow: 0 8px 18px rgba(90, 55, 25, 0.28);
+    z-index: 5;
+  }
+  .sill::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -5px;
+    height: 6px;
+    background: #7a4e28;
+    border-radius: 0 0 6px 6px;
+    opacity: 0.6;
+  }
+
+  /* ===== 猫头鹰 ===== */
+  .owl-wrap {
+    position: absolute;
+    left: 50%;
+    top: calc(8% + min(330px, 46vh) + 8px);
+    z-index: 8;
+    cursor: pointer;
+    transform: translate(-50%, -320px) scale(0.12);
+    opacity: 0;
+    transition: transform 2.2s cubic-bezier(0.25, 1, 0.4, 1),
+                opacity 1.2s ease;
+  }
+  .owl-wrap.arrived {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+  }
+  /* 到达后完全静止，不再有任何位移动画 */
+  .owl-wrap.arrived .owl,
+  .owl-wrap.arrived .owl-body,
+  .owl-wrap.arrived .owl-head,
+  .owl-wrap.arrived .owl-wing,
+  .owl-wrap.arrived .owl-ear {
+    animation: none !important;
+  }
+  .owl-wrap.fade-out {
+    transform: translate(-50%, -60px) scale(1.15);
+    opacity: 0;
+    transition: all 0.7s ease;
+    pointer-events: none;
+  }
+
+  .owl { position: relative; width: 180px; height: 200px; }
+
+  .owl-body {
+    position: absolute; bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 126px; height: 142px;
+    background: #b8956a;
+    border-radius: 50% 50% 45% 45% / 55% 55% 45% 45%;
+    box-shadow: inset -8px -12px 0 rgba(0,0,0,0.08);
+  }
+  .owl-belly {
+    position: absolute; bottom: 16px; left: 50%;
+    transform: translateX(-50%);
+    width: 76px; height: 92px;
+    background: #f0e0c8;
+    border-radius: 50%;
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,0.04);
+  }
+  .owl-wing {
+    position: absolute; top: 58px;
+    width: 36px; height: 76px;
+    background: #a07e54;
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  }
+  .owl-wing.left  { left: -6px; transform: rotate(12deg); }
+  .owl-wing.right { right: -6px; transform: rotate(-12deg); }
+
+  .owl-wrap.flying .owl-wing.left  { animation: flapL 0.28s ease-in-out infinite alternate; }
+  .owl-wrap.flying .owl-wing.right { animation: flapR 0.28s ease-in-out infinite alternate; }
+  @keyframes flapL {
+    from { transform: rotate(12deg); }
+    to   { transform: rotate(-32deg); }
+  }
+  @keyframes flapR {
+    from { transform: rotate(-12deg); }
+    to   { transform: rotate(32deg); }
+  }
+  /* 停下后翅膀收起并锁定 */
+  .owl-wrap.arrived .owl-wing.left  { animation: none; transform: rotate(16deg); }
+  .owl-wrap.arrived .owl-wing.right { animation: none; transform: rotate(-16deg); }
+
+  .owl-head {
+    position: absolute; top: 8px; left: 50%;
+    transform: translateX(-50%);
+    width: 118px; height: 100px;
+    background: #c4a074;
+    border-radius: 50% 50% 45% 45% / 55% 55% 45% 45%;
+    box-shadow: inset -6px -8px 0 rgba(0,0,0,0.07);
+  }
+  .owl-ear {
+    position: absolute; top: -8px;
+    width: 0; height: 0;
+    border-left: 15px solid transparent;
+    border-right: 15px solid transparent;
+    border-bottom: 27px solid #b8956a;
+  }
+  .owl-ear.left  { left: 14px;  transform: rotate(-16deg); }
+  .owl-ear.right { right: 14px; transform: rotate(16deg); }
+
+  .owl-eye-white {
+    position: absolute; top: 28px;
+    width: 46px; height: 46px;
+    background: #fff8ee;
+    border-radius: 50%;
+    border: 3px solid #8a6b48;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+  }
+  .owl-eye-white.left  { left: 18px; }
+  .owl-eye-white.right { right: 18px; }
+  .owl-pupil {
+    position: absolute; top: 14px; left: 50%;
+    transform: translateX(-50%);
+    width: 20px; height: 20px;
+    background: #2a1e12;
+    border-radius: 50%;
+    animation: blink 4s infinite;
+  }
+  .owl-pupil::after {
+    content: ""; position: absolute; top: 3px; left: 4px;
+    width: 7px; height: 7px;
+    background: #fff; border-radius: 50%;
+    opacity: 0.9;
+  }
+  @keyframes blink {
+    0%, 92%, 100% { transform: translateX(-50%) scaleY(1); }
+    95% { transform: translateX(-50%) scaleY(0.1); }
+  }
+
+  .owl-beak {
+    position: absolute; bottom: 14px; left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 9px solid transparent;
+    border-right: 9px solid transparent;
+    border-top: 12px solid #e8a13c;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,0.2));
+  }
+
+  .owl-foot {
+    position: absolute; bottom: -8px;
+    width: 26px; height: 12px;
+    background: #e8a13c;
+    border-radius: 0 0 40% 40%;
+  }
+  .owl-foot.left  { left: 36px; }
+  .owl-foot.right { right: 36px; }
+
+  .envelope {
+    position: absolute;
+    bottom: -10px; left: 50%;
+    transform: translateX(-50%) rotate(-6deg);
+    width: 66px; height: 46px;
+    background: #fff4e0;
+    border-radius: 6px;
+    border: 2px solid #d9b98a;
+    box-shadow: 0 6px 16px rgba(120, 90, 50, 0.35);
+    cursor: pointer;
+    animation: envFloat 2.5s ease-in-out infinite;
+    transition: transform 0.3s ease;
+    z-index: 5;
+  }
+  .envelope:hover { transform: translateX(-50%) rotate(-6deg) scale(1.12); }
+  @keyframes envFloat {
+    0%, 100% { margin-bottom: 0; }
+    50% { margin-bottom: 7px; }
+  }
+  .envelope::before {
+    content: "";
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(135deg, transparent 49%, #e8cfa3 50%, #e8cfa3 51%, transparent 52%),
+      linear-gradient(-135deg, transparent 49%, #e8cfa3 50%, #e8cfa3 51%, transparent 52%);
+    border-radius: 6px;
+  }
+  .envelope::after {
+    content: "♥";
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    color: #d97a7a;
+    font-size: 16px;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  }
+
+  .tap-hint {
+    position: absolute; bottom: -44px; left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    color: #8a6b48;
+    font-size: 14px;
+    letter-spacing: 1px;
+    opacity: 0;
+    transition: opacity 0.6s ease 0.3s;
+  }
+  .owl-wrap.arrived .tap-hint { opacity: 0.85; }
+  .tap-hint::after {
+    content: "👆";
+    display: inline-block;
+    animation: pointBounce 1.4s ease-in-out infinite;
+  }
+  @keyframes pointBounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+  }
+
+  .letter-wrap {
+    position: fixed; inset: 0;
+    z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(90, 62, 40, 0.32);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.7s ease;
+  }
+  .letter-wrap.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .letter {
+    position: relative;
+    width: min(660px, 88vw);
+    max-height: 82vh;
+    background: #fbf3e2;
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(220,200,170,0.18) 0%, transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(210,185,150,0.14) 0%, transparent 45%);
+    border-radius: 14px;
+    padding: 52px 44px;
+    overflow-y: auto;
+    box-shadow:
+      0 24px 70px rgba(120, 90, 50, 0.35),
+      0 0 0 1px rgba(200,170,120,0.35) inset,
+      0 0 0 10px rgba(251,243,226,0.5),
+      0 0 0 11px rgba(200,170,120,0.25);
+    transform: scale(0.7) rotateX(25deg);
+    opacity: 0;
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.8s ease;
+  }
+  .letter-wrap.show .letter {
+    transform: scale(1) rotateX(0deg);
+    opacity: 1;
+  }
+  .letter::before {
+    content: "";
+    position: absolute; inset: 18px;
+    border: 1.5px dashed rgba(190,160,110,0.5);
+    border-radius: 8px;
+    pointer-events: none;
+  }
+
+  .letter-content {
+    position: relative; z-index: 2;
+    text-align: center;
+    color: #5c4a32;
+  }
+  .letter-title {
+    font-size: 26px;
+    letter-spacing: 4px;
+    margin-bottom: 26px;
+    color: #7a5f3f;
+    font-weight: 700;
+  }
+  .letter-title::before,
+  .letter-title::after {
+    content: "❦";
+    margin: 0 12px;
+    color: #c9a96e;
+    font-size: 18px;
+    vertical-align: middle;
+  }
+  .letter-body {
+    font-size: 18px;
+    line-height: 2.1;
+    letter-spacing: 1.5px;
+    text-align: left;
+    padding: 0 10px;
+    min-height: 60px;
+    white-space: pre-wrap;
+  }
+  .cursor {
+    display: inline-block;
+    width: 2px; height: 1.1em;
+    background: #7a5f3f;
+    vertical-align: text-bottom;
+    margin-left: 2px;
+    animation: cursorBlink 0.9s steps(2) infinite;
+  }
+  @keyframes cursorBlink {
+    0%, 50% { opacity: 1; }
+    51%, 100% { opacity: 0; }
+  }
+  .letter-sign {
+    margin-top: 30px;
+    text-align: right;
+    font-size: 16px;
+    color: #8a6b48;
+    letter-spacing: 2px;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+  .letter-sign.show { opacity: 1; }
+
+  .letter-close {
+    position: absolute;
+    top: 14px; right: 18px;
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 1px solid #d9b98a;
+    background: rgba(255, 250, 240, 0.9);
+    color: #8a6b48;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s ease;
+    z-index: 5;
+  }
+  .letter-close:hover {
+    background: #fff3e0;
+    transform: scale(1.08);
+  }
+</style>
+</head>
+<body>
+
+  <div class="stars"></div>
+
+  <div class="scene">
+
+    <div class="window">
+      <div class="window-sky"></div>
+      <div class="window-cross"></div>
+      <div class="curtain left"></div>
+      <div class="curtain right"></div>
+    </div>
+    <div class="sill"></div>
+
+    <div class="owl-wrap" id="owlWrap">
+      <div class="owl">
+        <div class="owl-ear left"></div>
+        <div class="owl-ear right"></div>
+        <div class="owl-wing left"></div>
+        <div class="owl-wing right"></div>
+        <div class="owl-body"></div>
+        <div class="owl-belly"></div>
+        <div class="owl-head">
+          <div class="owl-eye-white left"><div class="owl-pupil"></div></div>
+          <div class="owl-eye-white right"><div class="owl-pupil"></div></div>
+          <div class="owl-beak"></div>
+        </div>
+        <div class="owl-foot left"></div>
+        <div class="owl-foot right"></div>
+      </div>
+
+      <div class="envelope" id="envelope"></div>
+      <div class="tap-hint">点击信封，看看写了什么</div>
+    </div>
+
+    <div class="letter-wrap" id="letterWrap">
+      <div class="letter">
+        <button class="letter-close" id="letterClose">✕</button>
+        <div class="letter-content">
+          <div class="letter-title">致 亲爱的你</div>
+          <div class="letter-body" id="letterBody"></div>
+          <div class="letter-sign" id="letterSign">—— 永远在意你的我</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+(function(){
+  const owlWrap   = document.getElementById('owlWrap');
+  const envelope  = document.getElementById('envelope');
+  const letterWrap = document.getElementById('letterWrap');
+  const letterBody = document.getElementById('letterBody');
+  const letterSign = document.getElementById('letterSign');
+  const letterClose = document.getElementById('letterClose');
+
+  const LETTER_LINES = [
+    "见字如面。",
+    "",
+    "当你拆开这封信的时候，",
+    "或许窗外正飘着雪，",
+    "或许正下着淅淅沥沥的雨，",
+    "又或许，只是一个平常的傍晚。",
+    "",
+    "我想告诉你——",
+    "无论四季如何轮转，",
+    "无论时钟指向哪一刻，",
+    "总有一些温柔，是为你在原地守候的。",
+    "",
+    "愿你岁岁平安，",
+    "愿你所遇皆温柔，",
+    "愿你被这个世界，轻轻拥抱。"
+  ];
+
+  let audioCtx = null;
+
+  function initAudio(){
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playPaperSound(){
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+
+    [0, 0.12].forEach((offset, idx) => {
+      const dur = 0.14;
+      const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++){
+        const t = i / data.length;
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.2);
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = idx === 0 ? 3200 : 2600;
+      filter.Q.value = 0.9;
+
+      const gain = audioCtx.createGain();
+      const start = now + offset;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.18, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      src.start(start);
+      src.stop(start + dur);
+    });
+  }
+
+  function playTypeSound(){
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const dur = 0.03;
+
+    const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++){
+      const t = i / data.length;
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 4);
+    }
+
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1800 + Math.random() * 900;
+    filter.Q.value = 2.2;
+
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.07 + Math.random() * 0.03, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(now);
+    src.stop(now + dur);
+  }
+
+  window.addEventListener('load', () => {
+    initAudio();
+
+    owlWrap.classList.add('flying');
+
+    setTimeout(() => {
+      owlWrap.classList.add('arrived');
+      setTimeout(() => {
+        owlWrap.classList.remove('flying');
+      }, 1800);
+    }, 300);
+  });
+
+  document.addEventListener('click', () => {
+    initAudio();
+  }, { once: true });
+
+  let opened = false;
+  envelope.addEventListener('click', () => {
+    if (opened) return;
+    opened = true;
+
+    initAudio();
+    playPaperSound();
+
+    owlWrap.classList.add('fade-out');
+
+    setTimeout(() => {
+      letterWrap.classList.add('show');
+      startTyping();
+    }, 420);
+  });
+
+  // 打字速度：110ms 一个字，比之前慢
+  const TYPE_SPEED = 110;
+
+  let typingTimer = null;
+  function startTyping(){
+    const fullText = LETTER_LINES.join('\n');
+    let i = 0;
+    let out = '';
+    const cursor = document.createElement('span');
+    cursor.className = 'cursor';
+
+    clearInterval(typingTimer);
+    typingTimer = setInterval(() => {
+      if (i < fullText.length){
+        const ch = fullText[i];
+        out += ch;
+        letterBody.textContent = out;
+        letterBody.appendChild(cursor);
+
+        if (ch !== ' ' && ch !== '\n') {
+          playTypeSound();
+        }
+
+        i++;
+      } else {
+        clearInterval(typingTimer);
+        cursor.remove();
+        letterSign.classList.add('show');
+      }
+    }, TYPE_SPEED);
+  }
+
+  letterClose.addEventListener('click', () => {
+    letterWrap.classList.remove('show');
+  });
+})();
+</script>
+</body>
+</html>

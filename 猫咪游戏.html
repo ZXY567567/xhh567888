@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>摸摸猫咪</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; }
+  body {
+    background: #f3e3c3;
+    background-image: radial-gradient(ellipse at 50% 42%, #faeed6 0%, #f3e3c3 58%, #e7d0a6 100%);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .stage {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  svg { display: block; width: 100%; height: 100%; }
+
+  .hint {
+    position: absolute;
+    top: 42px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 15px;
+    color: #8a6a4a;
+    background: rgba(255, 250, 240, 0.9);
+    border: 1px solid #ecd6b8;
+    padding: 8px 20px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 10;
+  }
+  .hint.hide { opacity: 0; }
+
+  .heart { opacity: 0; transform-origin: center; }
+  .heart.pop { animation: heartPop 0.9s ease-out forwards; }
+  @keyframes heartPop {
+    0%   { opacity: 0; transform: translateY(0) scale(0.4); }
+    25%  { opacity: 1; transform: translateY(-8px) scale(1.1); }
+    100% { opacity: 0; transform: translateY(-46px) scale(0.9); }
+  }
+
+  .purr { opacity: 0; transform-origin: center; }
+  .purr.pop { animation: purrWave 1s ease-out forwards; }
+  @keyframes purrWave {
+    0%   { opacity: 0.8; transform: scale(0.5); }
+    100% { opacity: 0; transform: scale(1.9); }
+  }
+
+  .catGroup {
+    transition: transform 0.15s ease-out;
+    cursor: grab;
+  }
+  .catGroup.dragging {
+    transition: none;
+    cursor: grabbing;
+  }
+
+  .catBody {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: breathe 3.6s ease-in-out infinite alternate;
+  }
+  @keyframes breathe { to { transform: scale(1.03, 1.015); } }
+
+  .catBody.petted { animation: petted 0.5s ease-out; }
+  @keyframes petted {
+    0%   { transform: scale(1.03, 1.015); }
+    40%  { transform: scale(1.05, 0.96) translateY(3px); }
+    100% { transform: scale(1.03, 1.015); }
+  }
+
+  .matchbox {
+    opacity: 0;
+    transform: scale(0.6);
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+  }
+  .matchbox.show { opacity: 1; transform: scale(1); }
+
+  .matchbox-glow {
+    opacity: 0;
+    transition: opacity 1s ease 0.3s;
+  }
+  .matchbox-glow.show { opacity: 1; }
+
+  .zzz { transition: opacity 0.5s ease; }
+  .zzz.gone { opacity: 0 !important; animation: none !important; }
+
+  .done-hint {
+    position: absolute;
+    bottom: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 15px;
+    color: #8a6a4a;
+    background: rgba(255, 250, 240, 0.95);
+    border: 1px solid #ecd6b8;
+    padding: 10px 24px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 10;
+  }
+  .done-hint.show { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="hint" id="hint">按住鼠标，在猫咪身上滑动 3 次（每次松开算一次）</div>
+  <div class="done-hint" id="doneHint">猫咪挪开了，地上留下了什么……</div>
+
+  <svg viewBox="260 400 340 200" xmlns="http://www.w3.org/2000/svg" id="scene">
+    <defs>
+      <radialGradient id="floorGlow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#f7e0b8" stop-opacity=".8"/>
+        <stop offset="1" stop-color="#f7e0b8" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="matchGlow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/>
+        <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <rect x="200" y="350" width="500" height="300" fill="#f3e3c3"/>
+    <rect x="200" y="430" width="500" height="220" fill="#cb9260"/>
+    <rect x="200" y="430" width="500" height="4" fill="#b98d5e"/>
+    <g stroke="#a9713f" stroke-width="1.5" opacity=".3">
+      <line x1="200" y1="480" x2="700" y2="480"/>
+      <line x1="200" y1="530" x2="700" y2="530"/>
+      <line x1="200" y1="580" x2="700" y2="580"/>
+      <line x1="280" y1="432" x2="280" y2="478"/>
+      <line x1="420" y1="432" x2="420" y2="478"/>
+      <line x1="560" y1="432" x2="560" y2="478"/>
+      <line x1="350" y1="482" x2="350" y2="528"/>
+      <line x1="490" y1="482" x2="490" y2="528"/>
+      <line x1="630" y1="482" x2="630" y2="528"/>
+    </g>
+
+    <ellipse cx="450" cy="470" rx="340" ry="90" fill="url(#floorGlow)" opacity=".5"/>
+
+    <g transform="translate(388, 508)">
+      <g class="matchbox" id="matchbox">
+        <ellipse cx="0" cy="34" rx="40" ry="8" fill="#7a4e28" opacity=".16"/>
+        <circle cx="0" cy="10" r="42" fill="url(#matchGlow)" class="matchbox-glow" id="matchGlow"/>
+        <rect x="-30" y="-4" width="60" height="34" rx="4" fill="#c96f4a"/>
+        <rect x="-32" y="-8" width="64" height="14" rx="4" fill="#b85f3c"/>
+        <rect x="-18" y="4" width="36" height="18" rx="3" fill="#f7ead2"/>
+        <text x="0" y="17" text-anchor="middle" font-size="10" fill="#b85f3c"
+              font-family="PingFang SC, sans-serif" font-weight="600">火柴</text>
+        <g transform="translate(24, -2) rotate(20)">
+          <rect x="0" y="0" width="2.5" height="16" fill="#e8d5b0"/>
+          <circle cx="1.25" cy="0" r="3" fill="#d95f43"/>
+        </g>
+        <g transform="translate(28, 0) rotate(28)">
+          <rect x="0" y="0" width="2.5" height="14" fill="#e8d5b0"/>
+          <circle cx="1.25" cy="0" r="3" fill="#d95f43"/>
+        </g>
+      </g>
+    </g>
+
+    <g class="catGroup" id="catGroup">
+      <ellipse cx="390" cy="530" rx="82" ry="11" fill="#7a4e28" opacity=".14"/>
+
+      <g class="catBody" id="catBody">
+        <path d="M330 500 Q300 502 296 478 Q294 460 318 462"
+              fill="none" stroke="#9aa5b1" stroke-width="12" stroke-linecap="round"/>
+        <circle cx="315" cy="461" r="6" fill="#f2efe8"/>
+
+        <ellipse cx="385" cy="494" rx="66" ry="36" fill="#b6c0ca"/>
+        <ellipse cx="381" cy="514" rx="48" ry="15" fill="#e9e6de"/>
+        <g stroke="#5d6670" stroke-width="7" stroke-linecap="round" opacity=".7" fill="none">
+          <path d="M352 466 q7 15 3 29"/>
+          <path d="M382 460 q7 17 3 33"/>
+          <path d="M412 464 q7 15 3 29"/>
+        </g>
+        <ellipse cx="416" cy="510" rx="14" ry="9" fill="#f2efe8"/>
+        <path d="M410 508 v5 M416 507.5 v5.5" stroke="#b6c0ca" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>
+
+        <circle cx="446" cy="478" r="29" fill="#b6c0ca"/>
+        <g stroke="#5d6670" stroke-width="4" stroke-linecap="round" opacity=".75" fill="none">
+          <path d="M432 458 q2 7 1 11"/>
+          <path d="M443 454 q2 9 0 14"/>
+          <path d="M454 455 q2 8 1 12"/>
+          <path d="M464 459 q2 6 1 10"/>
+        </g>
+        <path d="M424 456 L416 432 L440 445 Z" fill="#b6c0ca"/>
+        <path d="M466 454 L477 430 L453 443 Z" fill="#b6c0ca"/>
+        <path d="M424 452 L420 439 L433 446 Z" fill="#f2c4c4"/>
+        <path d="M465 451 L472 438 L459 445 Z" fill="#f2c4c4"/>
+        <ellipse cx="448" cy="488" rx="16" ry="12" fill="#f2efe8"/>
+        <path d="M428 475 q5 5 11 0 M456 475 q5 5 11 0"
+              fill="none" stroke="#4a5058" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M444 484 l8 0 l-4 5 Z" fill="#e0938f"/>
+        <path d="M448 489 q-3 4 -8 3" fill="none" stroke="#4a5058" stroke-width="1.5" stroke-linecap="round"/>
+        <g stroke="#8a919c" stroke-width="1.5" opacity=".85">
+          <line x1="422" y1="482" x2="404" y2="477"/>
+          <line x1="422" y1="488" x2="404" y2="492"/>
+          <line x1="474" y1="482" x2="490" y2="477"/>
+        </g>
+      </g>
+
+      <text x="478" y="444" class="zzz z1" font-family="Comic Sans MS, sans-serif"
+            font-style="italic" font-weight="700" font-size="23" fill="#c99a5f">z</text>
+      <text x="497" y="418" class="zzz z2" font-family="Comic Sans MS, sans-serif"
+            font-style="italic" font-weight="700" font-size="18" fill="#c99a5f">z</text>
+      <text x="512" y="396" class="zzz z3" font-family="Comic Sans MS, sans-serif"
+            font-style="italic" font-weight="700" font-size="14" fill="#c99a5f">z</text>
+    </g>
+
+    <g id="hearts"></g>
+    <g id="purrs"></g>
+  </svg>
+</div>
+
+<script>
+  const PET_NEEDED = 3;
+  const DRAG_THRESHOLD = 30;   // 一次按住期间，移动超过这个距离才算“滑动过”
+
+  const svg       = document.getElementById('scene');
+  const catGroup  = document.getElementById('catGroup');
+  const catBody   = document.getElementById('catBody');
+  const heartsBox = document.getElementById('hearts');
+  const purrsBox  = document.getElementById('purrs');
+  const matchbox  = document.getElementById('matchbox');
+  const matchGlow = document.getElementById('matchGlow');
+  const hint      = document.getElementById('hint');
+  const doneHint  = document.getElementById('doneHint');
+
+  let petCount   = 0;
+  let isDown     = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragMoved  = 0;        // 本次按住期间的最大移动距离
+  let hasSlid    = false;    // 本次按住期间是否已经算过“滑动过”
+  let finished   = false;
+  let meowPlayed = false;
+
+  let catX = 0, catY = 0;
+  let dragOriginX = 0, dragOriginY = 0;
+  let canMoveCat = false;
+
+  const heartColors = ['#ef8f6f', '#f2a0b5', '#e76f51', '#f2cc8f'];
+  const purrColors  = ['#c9a87c', '#d9b98f', '#b6c0ca'];
+
+  let audioCtx = null;
+  function getAudioCtx() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    return audioCtx;
+  }
+
+  function playMeow() {
+    const ctx = getAudioCtx();
+    if (ctx.state === 'suspended') ctx.resume();
+
+    const now = ctx.currentTime;
+    const duration = 0.6;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+
+    const freq = osc.frequency;
+    freq.setValueAtTime(520, now);
+    freq.exponentialRampToValueAtTime(880, now + 0.12);
+    freq.exponentialRampToValueAtTime(760, now + 0.28);
+    freq.exponentialRampToValueAtTime(420, now + 0.55);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1800, now);
+    filter.Q.setValueAtTime(1.2, now);
+
+    const lfo = ctx.createOscillator();
+    lfo.frequency.setValueAtTime(18, now);
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.setValueAtTime(12, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + duration);
+    lfo.stop(now + duration);
+  }
+
+  function svgPoint(clientX, clientY) {
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+
+  function spawnHeart(x, y) {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'heart pop');
+    g.setAttribute('transform', `translate(${x}, ${y})`);
+
+    const color = heartColors[Math.floor(Math.random() * heartColors.length)];
+    const size  = 0.8 + Math.random() * 0.5;
+    const offsetX = (Math.random() - 0.5) * 40;
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M0 6 C-7 -2 -16 4 -8 12 L0 19 L8 12 C16 4 7 -2 0 6 Z');
+    path.setAttribute('fill', color);
+    path.setAttribute('transform', `translate(${offsetX}, 0) scale(${size})`);
+
+    g.appendChild(path);
+    heartsBox.appendChild(g);
+
+    setTimeout(() => g.remove(), 950);
+  }
+
+  function spawnPurr(x, y) {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('class', 'purr pop');
+    c.setAttribute('cx', x);
+    c.setAttribute('cy', y);
+    c.setAttribute('r', 22);
+    c.setAttribute('fill', 'none');
+    c.setAttribute('stroke', purrColors[Math.floor(Math.random() * purrColors.length)]);
+    c.setAttribute('stroke-width', '2.5');
+    purrsBox.appendChild(c);
+    setTimeout(() => c.remove(), 1050);
+  }
+
+  function reactToPet(x, y) {
+    catBody.classList.remove('petted');
+    void catBody.offsetWidth;
+    catBody.classList.add('petted');
+
+    spawnHeart(x, y - 20);
+    spawnPurr(x, y);
+  }
+
+  // 一次完整的抚摸（松开鼠标时调用）
+  function registerPet(x, y) {
+    if (finished) return;
+
+    petCount++;
+    reactToPet(x, y);
+
+    if (petCount >= PET_NEEDED) {
+      finished = true;
+      hint.classList.add('hide');
+
+      if (!meowPlayed) {
+        meowPlayed = true;
+        try { playMeow(); } catch (e) {}
+      }
+
+      document.querySelectorAll('.zzz').forEach(z => z.classList.add('gone'));
+
+      setTimeout(() => {
+        canMoveCat = true;
+        matchbox.classList.add('show');
+        matchGlow.classList.add('show');
+        doneHint.classList.add('show');
+      }, 500);
+    }
+  }
+
+  svg.addEventListener('mousedown', (e) => {
+    const pt = svgPoint(e.clientX, e.clientY);
+
+    if (!finished) {
+      isDown = true;
+      dragMoved = 0;
+      hasSlid = false;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+    } else if (canMoveCat) {
+      isDown = true;
+      dragOriginX = pt.x - catX;
+      dragOriginY = pt.y - catY;
+      catGroup.classList.add('dragging');
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDown) return;
+
+    if (!finished) {
+      // 只记录移动距离，不在这里加次数
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      dragMoved = Math.max(dragMoved, dist);
+
+      // 一旦滑够距离，标记本次按住“滑动过”，并冒爱心
+      if (!hasSlid && dragMoved >= DRAG_THRESHOLD) {
+        hasSlid = true;
+        const pt = svgPoint(e.clientX, e.clientY);
+        reactToPet(pt.x, pt.y);
+      }
+    } else if (canMoveCat) {
+      const pt = svgPoint(e.clientX, e.clientY);
+      catX = pt.x - dragOriginX;
+      catY = pt.y - dragOriginY;
+      catGroup.setAttribute('transform', `translate(${catX}, ${catY})`);
+    }
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (!isDown) return;
+
+    // 抚摸阶段：松开时如果本次滑动过，才算 1 次
+    if (!finished && hasSlid) {
+      const pt = svgPoint(e.clientX, e.clientY);
+      registerPet(pt.x, pt.y);
+    }
+
+    isDown = false;
+    hasSlid = false;
+    dragMoved = 0;
+
+    if (canMoveCat) {
+      catGroup.classList.remove('dragging');
+    }
+  });
+
+  svg.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    const pt = svgPoint(t.clientX, t.clientY);
+
+    if (!finished) {
+      isDown = true;
+      dragMoved = 0;
+      hasSlid = false;
+      dragStartX = t.clientX;
+      dragStartY = t.clientY;
+    } else if (canMoveCat) {
+      isDown = true;
+      dragOriginX = pt.x - catX;
+      dragOriginY = pt.y - catY;
+    }
+  }, { passive: true });
+
+  window.addEventListener('touchmove', (e) => {
+    if (!isDown) return;
+    const t = e.touches[0];
+
+    if (!finished) {
+      const dx = t.clientX - dragStartX;
+      const dy = t.clientY - dragStartY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      dragMoved = Math.max(dragMoved, dist);
+
+      if (!hasSlid && dragMoved >= DRAG_THRESHOLD) {
+        hasSlid = true;
+        const pt = svgPoint(t.clientX, t.clientY);
+        reactToPet(pt.x, pt.y);
+      }
+    } else if (canMoveCat) {
+      const pt = svgPoint(t.clientX, t.clientY);
+      catX = pt.x - dragOriginX;
+      catY = pt.y - dragOriginY;
+      catGroup.setAttribute('transform', `translate(${catX}, ${catY})`);
+    }
+  }, { passive: true });
+
+  window.addEventListener('touchend', (e) => {
+    if (!isDown) return;
+
+    if (!finished && hasSlid) {
+      // 用最后已知位置冒爱心
+      const pt = svgPoint(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      registerPet(pt.x, pt.y);
+    }
+
+    isDown = false;
+    hasSlid = false;
+    dragMoved = 0;
+  });
+
+  svg.style.cursor = 'grab';
+</script>
+
+</body>
+</html>

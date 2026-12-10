@@ -1,0 +1,448 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四季时钟</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; font-family: "PingFang SC", "Microsoft YaHei", serif; }
+
+  .bg {
+    position: fixed; inset: 0;
+    background-size: cover;
+    background-position: center;
+    transition: opacity 1.2s ease;
+    opacity: 0;
+  }
+  .bg.active { opacity: 1; }
+
+  #bg-spring { background-image: url('spring.jpg'); }
+  #bg-summer { background-image: url('summer.jpg'); }
+  #bg-autumn { background-image: url('autumn.jpg'); }
+  #bg-winter { background-image: url('winter.jpg'); }
+
+  /* 暖色滤镜，让背景和小屋色调统一 */
+  .bg::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: rgba(255, 220, 160, 0.18);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+
+  .stage {
+    position: relative; z-index: 10;
+    height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 26px;
+  }
+
+  /* ===== 木质挂钟 ===== */
+  .clock {
+    position: relative;
+    width: 340px; height: 340px;
+    border-radius: 50%;
+    /* 木框：外圈深木、内圈浅木 */
+    background:
+      radial-gradient(circle at 50% 38%, #b98a5e 0%, #a9713f 55%, #8e5f34 100%);
+    border: 10px solid #7a4e28;
+    box-shadow:
+      0 18px 46px rgba(90, 55, 25, 0.42),
+      0 4px 0 rgba(255, 235, 200, 0.35) inset,
+      0 -4px 10px rgba(90, 55, 25, 0.35) inset;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    transition: filter 0.8s ease, transform 0.3s ease;
+  }
+  .clock:active { cursor: grabbing; }
+  .clock.locked { cursor: default; filter: brightness(1.08); }
+
+  /* 表盘：内圈米色 */
+  .clock::before {
+    content: '';
+    position: absolute;
+    inset: 26px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 50% 36%, #fdf6e6 0%, #f6e8cc 70%, #ecd9b6 100%);
+    box-shadow:
+      0 0 0 3px #c79359 inset,
+      0 6px 18px rgba(120, 80, 40, 0.22) inset;
+  }
+
+  /* 木纹高光弧 */
+  .clock::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: linear-gradient(140deg, rgba(255,240,210,0.5) 0%, rgba(255,240,210,0) 42%);
+    pointer-events: none;
+  }
+
+  .tick {
+    position: absolute; left: 50%; top: 50%;
+    width: 3px; height: 12px;
+    background: #b98a5e;
+    transform-origin: 50% 0;
+    border-radius: 2px;
+    z-index: 2;
+  }
+  .tick.big { height: 18px; width: 4px; background: #8e5f34; }
+
+  .num {
+    position: absolute; left: 50%; top: 50%;
+    color: #6b4423; font-size: 20px; font-weight: 600;
+    font-family: Georgia, "Songti SC", serif;
+    text-shadow: 0 1px 0 rgba(255, 245, 220, 0.8);
+    transform-origin: center;
+    z-index: 3;
+  }
+
+  .hand {
+    position: absolute; left: 50%; bottom: 50%;
+    transform-origin: 50% 100%;
+    border-radius: 6px;
+    will-change: transform;
+  }
+  /* 时针：深木色 */
+  .hand.hour {
+    width: 9px; height: 84px; margin-left: -4.5px;
+    background: linear-gradient(to top, #6b4423, #a9713f);
+    box-shadow: 0 2px 6px rgba(90, 55, 25, 0.4);
+    z-index: 4;
+  }
+  /* 分针：铜色 */
+  .hand.minute {
+    width: 6px; height: 126px; margin-left: -3px;
+    background: linear-gradient(to top, #b87333, #e0a25c);
+    box-shadow: 0 2px 6px rgba(90, 55, 25, 0.35);
+    z-index: 5;
+  }
+
+  .center-dot {
+    position: absolute; left: 50%; top: 50%;
+    width: 18px; height: 18px; margin: -9px 0 0 -9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #e0a25c, #8e5f34);
+    box-shadow: 0 0 0 3px #f6e8cc, 0 2px 6px rgba(90, 55, 25, 0.5);
+    z-index: 6;
+  }
+
+  .info { text-align: center; color: #6b4423; }
+  .info .time {
+    font-size: 36px; font-weight: 700; letter-spacing: 3px;
+    font-family: Georgia, "Songti SC", serif;
+    text-shadow: 0 1px 0 rgba(255, 245, 220, 0.9);
+  }
+  .info .season {
+    font-size: 17px; opacity: 0.85; margin-top: 4px;
+    letter-spacing: 2px;
+  }
+
+  .hint {
+    color: #7a4e28; font-size: 14px;
+    background: rgba(255, 250, 240, 0.7);
+    padding: 6px 18px;
+    border-radius: 16px;
+    border: 1px solid rgba(200, 160, 110, 0.5);
+    letter-spacing: 1px;
+  }
+
+  .done {
+    position: fixed; left: 50%; top: 50%;
+    transform: translate(-50%,-50%) scale(0.8);
+    z-index: 50;
+    padding: 22px 42px;
+    border-radius: 20px;
+    background: rgba(255, 250, 240, 0.95);
+    border: 2px solid #c79359;
+    color: #6b4423; font-size: 22px; font-weight: 700;
+    font-family: Georgia, "Songti SC", serif;
+    letter-spacing: 2px;
+    box-shadow: 0 18px 50px rgba(90, 55, 25, 0.35);
+    opacity: 0; pointer-events: none;
+    transition: all 0.6s ease;
+  }
+  .done.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+
+  .sound-toggle {
+    position: fixed; right: 20px; top: 20px; z-index: 60;
+    width: 46px; height: 46px; border-radius: 50%;
+    border: 2px solid #c79359;
+    background: rgba(255, 250, 240, 0.9);
+    color: #6b4423; font-size: 20px; cursor: pointer;
+    transition: all 0.25s ease;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 14px rgba(90, 55, 25, 0.25);
+  }
+  .sound-toggle:hover { background: #fff3e0; transform: scale(1.08); }
+  .sound-toggle.off { opacity: 0.5; }
+</style>
+</head>
+<body>
+
+  <div class="bg active" id="bg-spring"></div>
+  <div class="bg" id="bg-summer"></div>
+  <div class="bg" id="bg-autumn"></div>
+  <div class="bg" id="bg-winter"></div>
+
+  <button class="sound-toggle" id="soundToggle" title="音效开关">🔊</button>
+
+  <div class="stage">
+    <div class="info">
+      <div class="time" id="timeText">00:00</div>
+      <div class="season" id="seasonText">🌸 春</div>
+    </div>
+
+    <div class="clock" id="clock">
+      <div class="center-dot"></div>
+    </div>
+
+    <div class="hint" id="hint">拖动分针旋转 · 每转一圈时钟 +1 小时</div>
+  </div>
+
+  <div class="done" id="doneMsg">❄️ 春去冬来 · 时间转动一年 ❄️</div>
+
+<script>
+(function(){
+  const clock      = document.getElementById('clock');
+  const timeText   = document.getElementById('timeText');
+  const seasonText = document.getElementById('seasonText');
+  const doneMsg    = document.getElementById('doneMsg');
+  const soundToggle = document.getElementById('soundToggle');
+  const hint       = document.getElementById('hint');
+
+  const bgs = [
+    document.getElementById('bg-spring'),
+    document.getElementById('bg-summer'),
+    document.getElementById('bg-autumn'),
+    document.getElementById('bg-winter')
+  ];
+
+  // ================= 音频引擎 =================
+  let audioCtx = null;
+  let soundOn = true;
+
+  function initAudio(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playTick(velocity){
+    if (!soundOn || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const dur = 0.035;
+    const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++){
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 3);
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 2200 + velocity * 1200;
+    filter.Q.value = 1.4;
+    const gain = audioCtx.createGain();
+    const vol = 0.12 + Math.min(velocity, 3) * 0.06;
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+    src.start(now); src.stop(now + dur);
+  }
+
+  function playSpecialBell(onFinish){
+    if (!soundOn || !audioCtx){ onFinish && onFinish(); return; }
+    const now = audioCtx.currentTime;
+
+    const baseFreqs = [130.81, 196.00, 261.63];
+    baseFreqs.forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const start = now;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.22 - i * 0.05, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 2.8);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(start); osc.stop(start + 3);
+    });
+
+    const arpeggio = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    arpeggio.forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = f;
+      const start = now + 0.15 + i * 0.16;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.16, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.6);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(start); osc.stop(start + 1.7);
+    });
+
+    for (let i = 0; i < 6; i++){
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 2093 + Math.random() * 800;
+      const start = now + 1.0 + i * 0.12;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.05, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(start); osc.stop(start + 1);
+    }
+
+    setTimeout(() => { onFinish && onFinish(); }, 3200);
+  }
+
+  soundToggle.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundToggle.textContent = soundOn ? '🔊' : '🔇';
+    soundToggle.classList.toggle('off', !soundOn);
+    if (soundOn) initAudio();
+  });
+
+  // ================= 表盘 =================
+  const R = 170;   // 半径随钟变大调到 170
+  for (let i = 0; i < 60; i++) {
+    const t = document.createElement('div');
+    t.className = 'tick' + (i % 5 === 0 ? ' big' : '');
+    t.style.transform = `rotate(${i * 6}deg) translateY(-${R - 6}px)`;
+    clock.appendChild(t);
+  }
+  for (let i = 1; i <= 12; i++) {
+    const n = document.createElement('div');
+    n.className = 'num';
+    n.textContent = i;
+    const rad = (i * 30 - 90) * Math.PI / 180;
+    const radius = R - 40;
+    n.style.transform = `translate(${Math.cos(rad) * radius}px, ${Math.sin(rad) * radius}px) translate(-50%,-50%)`;
+    clock.appendChild(n);
+  }
+
+  const hourHand = document.createElement('div');
+  hourHand.className = 'hand hour';
+  const minuteHand = document.createElement('div');
+  minuteHand.className = 'hand minute';
+  clock.appendChild(hourHand);
+  clock.appendChild(minuteHand);
+
+  // ================= 状态 =================
+  let totalMinutesFloat = 0;
+  let totalMinutes = 0;
+  let dragging = false;
+  let lastAngle = 0;
+  let finished = false;
+  let lastTickMinute = 0;
+  let lastMoveTime = 0;
+
+  const SEASONS = ['🌸 春', '☀️ 夏', '🍂 秋', '❄️ 冬'];
+
+  function render(){
+    const hour   = Math.floor(totalMinutes / 60) % 12;
+    const minute = totalMinutes % 60;
+    hourHand.style.transform   = `rotate(${hour * 30 + minute * 0.5}deg)`;
+    minuteHand.style.transform = `rotate(${minute * 6}deg)`;
+    timeText.textContent =
+      `${String(Math.floor(totalMinutes / 60)).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
+    const seasonIndex = Math.min(3, Math.floor(totalMinutes / 180));
+    seasonText.textContent = SEASONS[seasonIndex];
+    bgs.forEach((b, i) => b.classList.toggle('active', i === seasonIndex));
+  }
+
+  function getAngle(e){
+    const rect = clock.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const x = (e.touches ? e.touches[0].clientX : e.clientX) - cx;
+    const y = (e.touches ? e.touches[0].clientY : e.clientY) - cy;
+    let deg = Math.atan2(y, x) * 180 / Math.PI + 90;
+    if (deg < 0) deg += 360;
+    return deg;
+  }
+
+  function onDown(e){
+    if (finished) return;
+    initAudio();
+    dragging = true;
+    lastAngle = getAngle(e);
+    lastTickMinute = Math.round(totalMinutesFloat);
+    lastMoveTime = performance.now();
+    e.preventDefault();
+  }
+
+  function onMove(e){
+    if (!dragging || finished) return;
+    const angle = getAngle(e);
+    let delta = angle - lastAngle;
+    if (delta > 180)  delta -= 360;
+    if (delta < -180) delta += 360;
+    lastAngle = angle;
+
+    const prev = totalMinutesFloat;
+    totalMinutesFloat += delta / 6;
+
+    let crossedZero = false;
+    if (prev > 360 && totalMinutesFloat >= 720) crossedZero = true;
+    if (prev < 360 && totalMinutesFloat <= 0)   crossedZero = true;
+
+    totalMinutesFloat = ((totalMinutesFloat % 720) + 720) % 720;
+
+    const currentTick = Math.round(totalMinutesFloat);
+    if (currentTick !== lastTickMinute){
+      const now = performance.now();
+      const dt = Math.max(now - lastMoveTime, 1);
+      const speed = Math.min(Math.abs(delta) / dt * 16, 4);
+      playTick(speed);
+      lastTickMinute = currentTick;
+      lastMoveTime = now;
+    }
+
+    if (crossedZero){
+      totalMinutesFloat = 0;
+      totalMinutes = 0;
+      render();
+      finish();
+      return;
+    }
+
+    totalMinutes = Math.floor(totalMinutesFloat);
+    render();
+    e.preventDefault();
+  }
+
+  function onUp(){ dragging = false; }
+
+  function finish(){
+    finished = true;
+    clock.classList.add('locked');
+    bgs.forEach((b, i) => b.classList.toggle('active', i === 3));
+    seasonText.textContent = SEASONS[3];
+    timeText.textContent = '00:00';
+    hint.textContent = '时间已归零…';
+    doneMsg.classList.add('show');
+
+    playSpecialBell(() => {
+      window.location.href = 'letter.html';
+    });
+  }
+
+  clock.addEventListener('mousedown', onDown);
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+  clock.addEventListener('touchstart', onDown, {passive:false});
+  window.addEventListener('touchmove', onMove, {passive:false});
+  window.addEventListener('touchend', onUp);
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>和小熊猜拳</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 30%, #fdf6e9, #f3e2c7 70%);
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .game {
+    width: 360px;
+    background: #fffaf0;
+    border-radius: 28px;
+    padding: 28px 24px 32px;
+    box-shadow: 0 18px 40px rgba(160, 120, 70, 0.18),
+                0 2px 0 #fff inset;
+    border: 1px solid #f0dfc4;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .bunting {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 34px;
+    display: flex;
+    justify-content: space-around;
+    padding: 0 10px;
+  }
+  .bunting span {
+    width: 0; height: 0;
+    border-left: 11px solid transparent;
+    border-right: 11px solid transparent;
+    border-top: 22px solid #e8a87c;
+  }
+  .bunting span:nth-child(2n) { border-top-color: #d9b8a0; }
+  .bunting span:nth-child(3n) { border-top-color: #f0c9a0; }
+
+  h1 {
+    font-size: 19px;
+    color: #8a6a4a;
+    font-weight: 600;
+    margin: 18px 0 4px;
+    letter-spacing: 1px;
+  }
+  .sub {
+    font-size: 12px;
+    color: #bda183;
+    margin-bottom: 18px;
+  }
+
+  .bear-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 8px;
+    transition: transform 0.25s ease;
+  }
+  .bear-wrap.shake { animation: shake 0.45s ease; }
+  @keyframes shake {
+    0%,100% { transform: translateY(0) rotate(0); }
+    25% { transform: translateY(-6px) rotate(-4deg); }
+    50% { transform: translateY(0) rotate(3deg); }
+    75% { transform: translateY(-4px) rotate(-2deg); }
+  }
+
+  .bubble {
+    display: inline-block;
+    background: #fff3e0;
+    border: 1px solid #ecd6b8;
+    color: #9a7a58;
+    font-size: 13px;
+    padding: 6px 14px;
+    border-radius: 14px;
+    margin-bottom: 14px;
+    min-height: 30px;
+    line-height: 18px;
+  }
+
+  .arena {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    margin-bottom: 22px;
+  }
+  .side {
+    width: 96px;
+    height: 96px;
+    background: #fdf3e3;
+    border: 1px solid #eeddc2;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  .side .label {
+    font-size: 11px;
+    color: #c0a488;
+    margin-top: 2px;
+  }
+  .vs {
+    font-size: 13px;
+    color: #d3b896;
+    font-weight: 600;
+  }
+
+  .hand { font-size: 40px; line-height: 1; }
+  .hand span { display: block; }
+
+  .choices {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  .choice {
+    width: 78px;
+    height: 78px;
+    border-radius: 20px;
+    border: 1px solid #eeddc2;
+    background: #fffdf8;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: all 0.18s ease;
+    font-family: inherit;
+  }
+  .choice:hover {
+    background: #fff3e0;
+    border-color: #e8c9a0;
+    transform: translateY(-3px);
+    box-shadow: 0 8px 18px rgba(180, 140, 90, 0.15);
+  }
+  .choice:active { transform: translateY(-1px) scale(0.97); }
+  .choice:disabled { opacity: 0.5; cursor: default; transform: none; }
+  .choice .name {
+    font-size: 12px;
+    color: #a8845e;
+  }
+  .hand-emoji {
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  .result {
+    font-size: 15px;
+    color: #8a6a4a;
+    font-weight: 600;
+    min-height: 24px;
+    margin-bottom: 14px;
+  }
+
+  .score {
+    display: flex;
+    justify-content: center;
+    gap: 26px;
+    font-size: 13px;
+    color: #b0946f;
+    padding-top: 14px;
+    border-top: 1px dashed #eeddc2;
+  }
+  .score b { color: #8a6a4a; font-size: 16px; }
+
+  .reset {
+    margin-top: 14px;
+    font-size: 12px;
+    color: #bda183;
+    background: none;
+    border: none;
+    cursor: pointer;
+    text-decoration: underline;
+    font-family: inherit;
+  }
+
+  /* ===== 礼物弹层 ===== */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(90, 62, 40, 0.35);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+    z-index: 10;
+  }
+  .overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .gift-box {
+    width: 240px;
+    background: #fffaf0;
+    border-radius: 24px;
+    border: 1px solid #f0dfc4;
+    box-shadow: 0 22px 50px rgba(120, 85, 50, 0.28);
+    padding: 30px 22px 26px;
+    text-align: center;
+    transform: translateY(16px) scale(0.94);
+    transition: transform 0.35s cubic-bezier(0.2, 1.2, 0.4, 1);
+  }
+  .overlay.show .gift-box {
+    transform: translateY(0) scale(1);
+  }
+
+  .gift-title {
+    font-size: 15px;
+    color: #8a6a4a;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .gift-hint {
+    font-size: 12px;
+    color: #bda183;
+    margin-bottom: 16px;
+  }
+
+  .gift-icon {
+    font-size: 62px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-block;
+    transition: transform 0.2s ease;
+    user-select: none;
+  }
+  .gift-icon:hover { transform: scale(1.08) rotate(-3deg); }
+  .gift-icon:active { transform: scale(0.96); }
+
+  .candles {
+    display: none;
+    margin-top: 6px;
+  }
+  .candles.show { display: block; }
+
+  .candle-row {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 18px;
+    margin-bottom: 14px;
+  }
+
+  .candle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .wick {
+    width: 1.5px;
+    height: 6px;
+    background: #6b4a2f;
+  }
+
+  .stick {
+    width: 10px;
+    height: 38px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #f6c9d0, #f9dde2 40%, #f6c9d0);
+    border: 1px solid #eeb9c3;
+  }
+  .candle:nth-child(2) .stick {
+    background: linear-gradient(90deg, #cfe3f7, #e6f0fb 40%, #cfe3f7);
+    border-color: #b6d2ee;
+  }
+  .candle:nth-child(3) .stick {
+    background: linear-gradient(90deg, #f7e6b8, #fdf3d8 40%, #f7e6b8);
+    border-color: #ecd79c;
+  }
+
+  .candle-text {
+    font-size: 13px;
+    color: #9a7a58;
+    line-height: 1.6;
+  }
+
+  .gift-close {
+    margin-top: 18px;
+    font-size: 12px;
+    color: #bda183;
+    background: none;
+    border: none;
+    cursor: pointer;
+    text-decoration: underline;
+    font-family: inherit;
+  }
+</style>
+</head>
+<body>
+
+<div class="game">
+  <div class="bunting">
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+  </div>
+
+  <h1>和小熊猜拳</h1>
+  <p class="sub">出拳吧，输了小熊会哭哦</p>
+
+  <div class="bear-wrap" id="bearWrap">
+    <svg width="110" height="110" viewBox="0 0 110 110">
+      <circle cx="30" cy="28" r="14" fill="#c99a6b"/>
+      <circle cx="80" cy="28" r="14" fill="#c99a6b"/>
+      <circle cx="30" cy="28" r="7" fill="#e8c9a8"/>
+      <circle cx="80" cy="28" r="7" fill="#e8c9a8"/>
+      <circle cx="55" cy="58" r="38" fill="#d9ae80"/>
+      <ellipse cx="55" cy="70" rx="20" ry="15" fill="#f0dcc0"/>
+      <circle cx="42" cy="52" r="4" fill="#5a3e28"/>
+      <circle cx="68" cy="52" r="4" fill="#5a3e28"/>
+      <circle cx="43.5" cy="50.5" r="1.4" fill="#fff"/>
+      <circle cx="69.5" cy="50.5" r="1.4" fill="#fff"/>
+      <ellipse cx="55" cy="64" rx="6" ry="4.5" fill="#5a3e28"/>
+      <path d="M55 68 Q50 74 46 71" stroke="#5a3e28" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M55 68 Q60 74 64 71" stroke="#5a3e28" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="34" cy="64" r="6" fill="#f2b8a0" opacity="0.55"/>
+      <circle cx="76" cy="64" r="6" fill="#f2b8a0" opacity="0.55"/>
+    </svg>
+  </div>
+
+  <div class="bubble" id="bubble">来呀，我超厉害的！</div>
+
+  <div class="arena">
+    <div class="side">
+      <div class="hand" id="bearHand">❓</div>
+      <div class="label">小熊</div>
+    </div>
+    <div class="vs">VS</div>
+    <div class="side">
+      <div class="hand" id="myHand">❓</div>
+      <div class="label">你</div>
+    </div>
+  </div>
+
+  <div class="choices">
+    <button class="choice" data-move="rock">
+      <span class="hand-emoji">✊</span>
+      <span class="name">石头</span>
+    </button>
+    <button class="choice" data-move="scissors">
+      <span class="hand-emoji">✌️</span>
+      <span class="name">剪刀</span>
+    </button>
+    <button class="choice" data-move="paper">
+      <span class="hand-emoji">✋</span>
+      <span class="name">布</span>
+    </button>
+  </div>
+
+  <div class="result" id="result"></div>
+
+  <div class="score">
+    <div>小熊 <b id="bearScore">0</b></div>
+    <div>你 <b id="myScore">0</b></div>
+  </div>
+
+  <button class="reset" id="reset">重新开始</button>
+</div>
+
+<!-- 礼物弹层 -->
+<div class="overlay" id="overlay">
+  <div class="gift-box">
+    <div id="giftStage">
+      <div class="gift-title">你赢啦！</div>
+      <div class="gift-hint">小熊送你一个礼物</div>
+      <span class="gift-icon" id="giftIcon">🎁</span>
+      <div class="gift-hint" style="margin-top:10px;margin-bottom:0;">点一下打开</div>
+    </div>
+
+    <div class="candles" id="candles">
+      <div class="candle-row">
+        <div class="candle">
+          <div class="wick"></div>
+          <div class="stick"></div>
+        </div>
+        <div class="candle">
+          <div class="wick"></div>
+          <div class="stick"></div>
+        </div>
+        <div class="candle">
+          <div class="wick"></div>
+          <div class="stick"></div>
+        </div>
+      </div>
+      <div class="candle-text">三根蜡烛，许个愿吧</div>
+    </div>
+
+    <button class="gift-close" id="giftClose">关闭</button>
+  </div>
+</div>
+
+<script>
+  const MOVES = {
+    rock:     { name: '石头', svg: '<span style="font-size:44px;line-height:1;">✊</span>' },
+    scissors: { name: '剪刀', svg: '<span style="font-size:44px;line-height:1;">✌️</span>' },
+    paper:    { name: '布',   svg: '<span style="font-size:44px;line-height:1;">✋</span>' }
+  };
+
+  const BEATS = { rock: 'scissors', scissors: 'paper', paper: 'rock' };
+
+  const BEAR_LINES = {
+    win:  ['嘿嘿，我赢了！', '小熊得意地转了个圈', '再来再来，你赢不了我'],
+    lose: ['呜…我输了', '小熊瘪了瘪嘴', '不算不算，再来一局'],
+    draw: ['平局！', '我们想到一块去了', '再来一次定胜负']
+  };
+
+  const bearHandEl = document.getElementById('bearHand');
+  const myHandEl = document.getElementById('myHand');
+  const bubbleEl = document.getElementById('bubble');
+  const resultEl = document.getElementById('result');
+  const bearScoreEl = document.getElementById('bearScore');
+  const myScoreEl = document.getElementById('myScore');
+  const bearWrap = document.getElementById('bearWrap');
+  const choices = document.querySelectorAll('.choice');
+  const resetBtn = document.getElementById('reset');
+
+  const overlay = document.getElementById('overlay');
+  const giftStage = document.getElementById('giftStage');
+  const candles = document.getElementById('candles');
+  const giftIcon = document.getElementById('giftIcon');
+  const giftClose = document.getElementById('giftClose');
+
+  let bearScore = 0, myScore = 0, playing = false;
+  let giftGiven = false;
+
+  function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function pickBearMove() {
+    const keys = Object.keys(MOVES);
+    return keys[Math.floor(Math.random() * keys.length)];
+  }
+
+  function play(myMove) {
+    if (playing) return;
+    playing = true;
+    choices.forEach(c => c.disabled = true);
+    resultEl.textContent = '';
+    bubbleEl.textContent = '小熊正在思考…';
+
+    let flashes = 0;
+    const flashTimer = setInterval(() => {
+      bearHandEl.innerHTML = MOVES[pickBearMove()].svg;
+      myHandEl.innerHTML = MOVES[pickBearMove()].svg;
+      flashes++;
+      if (flashes > 6) {
+        clearInterval(flashTimer);
+        finalize(myMove);
+      }
+    }, 90);
+  }
+
+  function finalize(myMove) {
+    const bearMove = pickBearMove();
+    bearHandEl.innerHTML = MOVES[bearMove].svg;
+    myHandEl.innerHTML = MOVES[myMove].svg;
+
+    let outcome;
+    if (bearMove === myMove) outcome = 'draw';
+    else if (BEATS[bearMove] === myMove) outcome = 'bear';
+    else outcome = 'me';
+
+    bearWrap.classList.remove('shake');
+    void bearWrap.offsetWidth;
+
+    if (outcome === 'bear') {
+      bearScore++;
+      resultEl.textContent = '小熊赢了这一局';
+      bubbleEl.textContent = rand(BEAR_LINES.win);
+      bearWrap.classList.add('shake');
+    } else if (outcome === 'me') {
+      myScore++;
+      resultEl.textContent = '你赢了这一局';
+      bubbleEl.textContent = rand(BEAR_LINES.lose);
+    } else {
+      resultEl.textContent = '平局';
+      bubbleEl.textContent = rand(BEAR_LINES.draw);
+    }
+
+    bearScoreEl.textContent = bearScore;
+    myScoreEl.textContent = myScore;
+
+    if (myScore >= 3 && !giftGiven) {
+      giftGiven = true;
+      setTimeout(openGift, 700);
+    }
+
+    setTimeout(() => {
+      playing = false;
+      choices.forEach(c => c.disabled = false);
+    }, 600);
+  }
+
+  function openGift() {
+    giftStage.style.display = 'block';
+    candles.classList.remove('show');
+    overlay.classList.add('show');
+  }
+
+  giftIcon.addEventListener('click', () => {
+    giftStage.style.display = 'none';
+    candles.classList.add('show');
+  });
+
+  giftClose.addEventListener('click', () => {
+    overlay.classList.remove('show');
+  });
+
+  choices.forEach(btn => {
+    btn.addEventListener('click', () => play(btn.dataset.move));
+  });
+
+  resetBtn.addEventListener('click', () => {
+    bearScore = 0; myScore = 0;
+    bearScoreEl.textContent = 0;
+    myScoreEl.textContent = 0;
+    bearHandEl.innerHTML = '❓';
+    myHandEl.innerHTML = '❓';
+    bubbleEl.textContent = '来呀，我超厉害的！';
+    resultEl.textContent = '';
+    giftGiven = false;
+    overlay.classList.remove('show');
+  });
+</script>
+
+</body>
+</html>
